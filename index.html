@@ -47,6 +47,15 @@ h1{font:400 clamp(36px,6vw,52px)/1.05 "Black Han Sans",sans-serif;margin:0}
 .d.sel{box-shadow:inset 0 0 0 3px var(--pitch2)}
 .n{font-weight:700;font-size:14px}
 .g{font-size:11.5px;line-height:1.3;padding:1px 4px;border-radius:4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g.aw{background:var(--card)!important;color:var(--ink);border:1.5px solid var(--c);padding:0 3px}
+.g i{font-style:normal;font-weight:700;margin-right:3px}
+.dot.aw{background:transparent!important;border:2px solid var(--c)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:14px;color:var(--mute);padding:0 0 12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend b{color:var(--ink)}
+.sw{width:22px;height:14px;border-radius:4px;display:inline-block}
+.badge{font-size:12px;font-weight:700;border-radius:10px;padding:1px 8px;color:#fff}
+.badge.aw{background:transparent;color:var(--ink);border:1.5px solid}
 .off{font-size:12px;color:var(--mute)}
 .mdots{display:none;gap:3px;flex-wrap:wrap}
 .side h2{font:400 24px/1.2 "Black Han Sans",sans-serif;margin:0 0 12px}
@@ -83,6 +92,7 @@ footer{color:var(--mute);font-size:13px;padding:0 0 30px}
   <button class="btn" id="todayBtn">오늘</button>
  </div>
  <div class="chips" id="chips"></div>
+ <div class="legend" id="legend"></div>
  <div class="status" id="status"></div>
  <div class="main">
   <div class="cal">
@@ -138,6 +148,21 @@ const shown=()=>S.games.filter(g=>!S.team||g.home===S.team||g.away===S.team);
 const label=ds=>{const [y,m,d]=ds.split('-').map(Number);return m+'월 '+d+'일 ('+WD[new Date(y,m-1,d).getDay()]+')'};
 const done=g=>g.as!==''&&g.hs!=='';
 const chipColor=g=>S.team?color(S.team):color(g.home);
+const isAway=g=>S.team&&g.away===S.team;
+// 팀을 고르면: 홈 경기는 팀 색으로 채우고, 원정 경기는 테두리만 그려요
+function chip(g){
+ const c=chipColor(g),sc=done(g)?' '+esc(isAway(g)?g.as+':'+g.hs:g.hs+':'+g.as):'';
+ if(!S.team)return `<span class="g" style="background:${c}">${esc(g.away)}-${esc(g.home)}${sc}</span>`;
+ const away=isAway(g),opp=away?g.home:g.away;
+ return `<span class="g${away?' aw':''}" style="--c:${c};background:${c}"><i>${away?'원정':'홈'}</i>${esc(opp)}${sc}</span>`;
+}
+function legend(list){
+ if(!S.team)return `<span>칸에는 <b>원정팀-홈팀</b> 순서로 적고, 색은 홈팀 색이에요. 팀을 고르면 홈·원정이 나뉘어 보여요.</span>`;
+ const c=color(S.team),mon=list.filter(g=>+g.date.slice(5,7)===S.m+1&&+g.date.slice(0,4)===S.y);
+ const h=mon.filter(g=>g.home===S.team).length;
+ return `<span><span class="sw" style="background:${c}"></span>홈 경기</span><span><span class="sw" style="border:2px solid ${c}"></span>원정 경기</span>`+
+  `<span>${S.m+1}월 ${esc(S.team)}: <b>홈 ${h}</b> · <b>원정 ${mon.length-h}</b></span>`;
+}
 
 function render(){
  $('month').textContent=S.y+'년 '+(S.m+1)+'월';
@@ -151,22 +176,23 @@ function render(){
   if(i===35&&d.getMonth()!==S.m)break;
   const cls=['d',d.getMonth()!==S.m&&'out',ds===today&&'today',ds===S.sel&&'sel',d.getDay()===0&&'sun',d.getDay()===6&&'sat'].filter(Boolean).join(' ');
   cells.push(`<button class="${cls}" data-d="${ds}" aria-label="${label(ds)}, 경기 ${gs.length}개"><span class="n">${d.getDate()}</span>`+
-   gs.map(g=>`<span class="g" style="background:${chipColor(g)}">${esc(g.away)}-${esc(g.home)}${done(g)?' '+esc(g.as)+':'+esc(g.hs):''}</span>`).join('')+
-   `<span class="mdots">${gs.map(g=>`<span class="dot" style="background:${chipColor(g)}"></span>`).join('')}</span></button>`);
+   gs.map(chip).join('')+
+   `<span class="mdots">${gs.map(g=>`<span class="dot${isAway(g)?' aw':''}" style="--c:${chipColor(g)};background:${chipColor(g)}"></span>`).join('')}</span></button>`);
  }
  $('days').innerHTML=cells.join('');
+ $('legend').innerHTML=legend(list);
  $('dayTitle').textContent=label(S.sel);
  const day=by[S.sel]||[];
  $('dayList').innerHTML=day.length?day.map(item).join(''):`<div class="empty">${S.team?esc(S.team)+' 경기가 없는 날이에요.':'이날은 경기가 없어요.'}</div>`;
  const now=new Date(),nowKey=ymd(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
  const up=list.find(g=>!done(g)&&(g.date+' '+(g.time||'23:59'))>=nowKey);
- $('next').innerHTML=up?`<small>${S.team?esc(S.team)+' 다음 경기':'다음 경기'}</small><div class="vs">${esc(up.away)} <i>VS</i> ${esc(up.home)}</div><div class="meta">${label(up.date)}${up.time?' '+esc(up.time):''} · ${esc(up.venue)}${up.tv?' · '+esc(up.tv):''}</div>`
+ $('next').innerHTML=up?`<small>${S.team?esc(S.team)+' 다음 경기 · '+(isAway(up)?'원정':'홈'):'다음 경기'}</small><div class="vs">${esc(up.away)} <i>VS</i> ${esc(up.home)}</div><div class="meta">${label(up.date)}${up.time?' '+esc(up.time):''} · ${esc(up.venue)}${up.tv?' · '+esc(up.tv):''}</div>`
   :`<small>다음 경기</small><div class="vs">남은 경기가 없어요</div>`;
 }
 function item(g){
  const c=color(g.home);
  return `<div class="item" style="border-left-color:${c}">
-  <div class="t"><span>${esc(g.venue)}</span><span>${esc(g.time||'시간 미정')}</span></div>
+  <div class="t"><span>${S.team?`<span class="badge${isAway(g)?' aw':''}" style="${isAway(g)?'border-color:'+color(S.team):'background:'+color(S.team)}">${isAway(g)?'원정':'홈'}</span> `:''}${esc(g.venue)}</span><span>${esc(g.time||'시간 미정')}</span></div>
   <div class="m"><span>${esc(g.away)}</span>${done(g)?`<b>${esc(g.as)} : ${esc(g.hs)}</b>`:'<b>vs</b>'}<span>${esc(g.home)}</span><small>홈</small></div>
   ${g.tv?`<div class="x">중계 ${esc(g.tv)}</div>`:''}
   ${g.memo?`<div class="x">${esc(g.memo)}</div>`:''}
